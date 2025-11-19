@@ -25,7 +25,7 @@ type CategoriaInsumoMOD struct {
 }
 
 func ObtenerCategoriasInsumos(w http.ResponseWriter, r *http.Request) {
-	var categorias []CategoriaInsumoDAO
+	categorias := make([]CategoriaInsumoDAO, 0)
 
 	err := db.GDB.Raw(querys.CategoriasInsumos).Scan(&categorias).Error
 	if err != nil {

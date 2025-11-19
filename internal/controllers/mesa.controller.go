@@ -80,7 +80,7 @@ func ModificarMesa(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var mesaActualizada Mesa
+	var mesaActualizada models.Mesa
 	if err := json.NewDecoder(r.Body).Decode(&mesaActualizada); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

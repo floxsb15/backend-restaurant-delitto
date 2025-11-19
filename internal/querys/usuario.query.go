@@ -1,9 +1,9 @@
-package querys
+﻿package querys
 
 var Usuarios = `
 	select u.id, 
-	concat(u.nombre, ' ', u.apellido) as nombre, 
-	u.ci, u.usuario,
+	concat(u.nombre, ' ', u.apellido) as nombre,
+	u.ci, u.celular, u.usuario, u.foto,
 	case 
 		when u.estado then 'Activo'
 		else 'Inactivo'
@@ -13,7 +13,7 @@ var Usuarios = `
 	order by u.id asc;`
 
 var Usuario = `
-	select u.id, u.nombre, u.apellido, u.ci, u.usuario, u.contra,
+	select u.id, u.nombre, u.apellido, u.ci, u.celular, u.usuario, u.contra, u.foto,
 		CASE 
 			WHEN u.estado THEN 'Activo'
 			ELSE 'Inactivo'
@@ -22,3 +22,5 @@ var Usuario = `
 	LEFT JOIN roles AS r ON r.id = u.id_rol
 	WHERE u.id = ?
 	LIMIT 1;`
+
+

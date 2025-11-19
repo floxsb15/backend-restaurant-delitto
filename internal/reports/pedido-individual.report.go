@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"strings"
 	"time"
+    "os"
 
 	"github.com/gorilla/mux"
 	"github.com/johnfercher/maroto/v2"
+    "github.com/johnfercher/maroto/v2/pkg/components/image"
 	"github.com/johnfercher/maroto/v2/pkg/components/line"
 	"github.com/johnfercher/maroto/v2/pkg/components/text"
 	"github.com/johnfercher/maroto/v2/pkg/config"
@@ -21,18 +23,24 @@ import (
 )
 
 var QueryPedidoIndividual = `
-	SELECT 
-		p.id,
-		p.fecha,
-		p.estado,
-		p.origen,
-		p.comentario,
-		COALESCE(m.nombre, 'Sin Mesa') as mesa_nombre,
-		COALESCE(m.capacidad, 0) as mesa_capacidad
-	FROM pedidos p
-	LEFT JOIN mesas m ON p.id_mesa = m.id
-	WHERE p.id = ?
-	LIMIT 1
+    SELECT 
+        p.id,
+        p.fecha,
+        p.estado,
+        p.origen,
+        p.comentario,
+        CASE WHEN p.id_mesa IS NULL THEN 'Para llevar' ELSE COALESCE(m.nombre, 'Sin Mesa') END as mesa_nombre,
+        COALESCE(m.capacidad, 0) as mesa_capacidad,
+        COALESCE(c.nombre, '') AS cliente_nombre,
+        COALESCE(c.razon_social, '') AS cliente_razon_social,
+        COALESCE(c.nit, '') AS cliente_nit,
+        COALESCE(c.email, '') AS cliente_email,
+        COALESCE(c.telefono, '') AS cliente_telefono
+    FROM pedidos p
+    LEFT JOIN mesas m ON p.id_mesa = m.id
+    LEFT JOIN clientes c ON p.id_cliente = c.id
+    WHERE p.id = ?
+    LIMIT 1
 `
 
 var QueryDetallesPedidoIndividual = `
@@ -57,13 +65,18 @@ var QueryUsuariosPedido = `
 `
 
 type PedidoIndividual struct {
-	ID            uint      `json:"id"`
-	Fecha         time.Time `json:"fecha"`
-	Estado        string    `json:"estado"`
-	Origen        string    `json:"origen"`
-	Comentario    string    `json:"comentario"`
-	MesaNombre    string    `json:"mesa_nombre"`
-	MesaCapacidad uint      `json:"mesa_capacidad"`
+    ID            uint      `json:"id"`
+    Fecha         time.Time `json:"fecha"`
+    Estado        string    `json:"estado"`
+    Origen        string    `json:"origen"`
+    Comentario    string    `json:"comentario"`
+    MesaNombre    string    `json:"mesa_nombre"`
+    MesaCapacidad uint      `json:"mesa_capacidad"`
+    ClienteNombre string    `json:"cliente_nombre" gorm:"column:cliente_nombre"`
+    ClienteRazon  string    `json:"cliente_razon_social" gorm:"column:cliente_razon_social"`
+    ClienteNit    string    `json:"cliente_nit" gorm:"column:cliente_nit"`
+    ClienteEmail  string    `json:"cliente_email" gorm:"column:cliente_email"`
+    ClienteTelefono string  `json:"cliente_telefono" gorm:"column:cliente_telefono"`
 }
 
 type DetalleProductoIndividual struct {
@@ -135,6 +148,14 @@ func makePDFPedidoIndividual(id_pedido string) (core.Maroto, error) {
 
 	m := maroto.New(cfg)
 
+	// Logo si existe
+	logoPaths := []string{"./delitto.png", "./public/delitto.png", "../front-restaurant-delitto/public/delitto.png"}
+	var logo string
+	for _, p := range logoPaths { if _, err := os.Stat(p); err == nil { logo = p; break } }
+	if logo != "" {
+		m.AddRow(48, image.NewFromFileCol(12, logo, props.Rect{ Percent: 100 }))
+	}
+
 	m.AddRows(text.NewRow(12, "RESTAURANT DELITTO", props.Text{
 		Top:   3,
 		Style: fontstyle.Bold,
@@ -181,7 +202,7 @@ func makePDFPedidoIndividual(id_pedido string) (core.Maroto, error) {
 	hora := pedido.Fecha.Format("15:04:05")
 
 	m.AddRow(8,
-		text.NewCol(6, "PEDIDO Nº:", props.Text{
+		text.NewCol(6, "PEDIDO Nro:", props.Text{
 			Top:   1.0,
 			Align: align.Left,
 			Style: fontstyle.Bold,
@@ -270,6 +291,24 @@ func makePDFPedidoIndividual(id_pedido string) (core.Maroto, error) {
 			Align: align.Left,
 		}),
 	)
+
+	// Cliente (si existe)
+    if strings.TrimSpace(pedido.ClienteNombre) != "" || strings.TrimSpace(pedido.ClienteRazon) != "" || strings.TrimSpace(pedido.ClienteEmail) != "" || strings.TrimSpace(pedido.ClienteNit) != "" {
+        m.AddRow(7,
+            text.NewCol(6, "CLIENTE:", props.Text{ Top: 1.0, Align: align.Left, Style: fontstyle.Bold }),
+            text.NewCol(6, strings.TrimSpace(pedido.ClienteNombre), props.Text{ Top: 1.0, Align: align.Left }),
+        )
+        linea := ""
+        if strings.TrimSpace(pedido.ClienteRazon) != "" { linea = "Razon social: " + strings.TrimSpace(pedido.ClienteRazon) }
+        if strings.TrimSpace(pedido.ClienteNit) != "" {
+            if linea != "" { linea += " | " }
+            linea += "NIT: " + strings.TrimSpace(pedido.ClienteNit)
+        }
+        if linea != "" { m.AddRow(6, text.NewCol(12, linea, props.Text{ Align: align.Left })) }
+        if strings.TrimSpace(pedido.ClienteEmail) != "" || strings.TrimSpace(pedido.ClienteTelefono) != "" {
+            m.AddRow(6, text.NewCol(12, fmt.Sprintf("Email: %s", strings.TrimSpace(pedido.ClienteEmail)), props.Text{ Align: align.Left }))
+        }
+    }
 
 	if len(usuarios) > 0 {
 		nombresUsuarios := []string{}
@@ -392,3 +431,4 @@ func makePDFPedidoIndividual(id_pedido string) (core.Maroto, error) {
 
 	return m, nil
 }
+

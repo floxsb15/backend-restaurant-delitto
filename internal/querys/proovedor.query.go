@@ -3,14 +3,15 @@ package querys
 var Proovedor = `
 	select 
 		pro.id, 
+		pro.tipo_proveedor,
 		pro.nombre, 
 		pro.telefono,
 		pro.correo,
 		pro.direccion,
-		CASE 
-			WHEN pro.estado THEN 'Activo'
-			ELSE 'Inactivo'
-		END AS estado
+		pro.ci,
+		pro.nit,
+		pro.nombre_encargado,
+		pro.estado
 	from proveedores as pro
 	where pro.id = ?
 	limit 1;`
@@ -18,13 +19,14 @@ var Proovedor = `
 var Proovedores = `
 	select 
 		pro.id, 
+		pro.tipo_proveedor,
 		pro.nombre, 
 		pro.telefono,
 		pro.correo,
 		pro.direccion,
-		CASE 
-			WHEN pro.estado THEN 'Activo'
-			ELSE 'Inactivo'
-		END AS estado
+		pro.ci,
+		pro.nit,
+		pro.nombre_encargado,
+		pro.estado
 	from proveedores as pro
 	ORDER BY pro.id asc;`

@@ -5,11 +5,13 @@ import (
 	"backend-restaurant-delitto/internal/utils"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/johnfercher/maroto/v2"
+	"github.com/johnfercher/maroto/v2/pkg/components/image"
 	"github.com/johnfercher/maroto/v2/pkg/components/line"
 	"github.com/johnfercher/maroto/v2/pkg/components/text"
 	"github.com/johnfercher/maroto/v2/pkg/config"
@@ -44,16 +46,22 @@ func FacturaPedido(w http.ResponseWriter, r *http.Request) {
 }
 
 var QueryPedido = `
-	SELECT 
-		p.id,
-		p.fecha,
-		p.estado,
-		p.origen,
-		COALESCE(m.nombre, 'N/A') as mesa_nombre
-	FROM pedidos p
-	LEFT JOIN mesas m ON p.id_mesa = m.id
-	WHERE p.id = ?
-	LIMIT 1
+    SELECT 
+        p.id,
+        p.fecha,
+        p.estado,
+        p.origen,
+        CASE WHEN p.id_mesa IS NULL THEN 'Para llevar' ELSE COALESCE(m.nombre, 'Sin Mesa') END as mesa_nombre,
+        COALESCE(c.nombre, '') AS cliente_nombre,
+        COALESCE(c.razon_social, '') AS cliente_razon_social,
+        COALESCE(c.nit, '') AS cliente_nit,
+        COALESCE(c.email, '') AS cliente_email,
+        COALESCE(c.telefono, '') AS cliente_telefono
+    FROM pedidos p
+    LEFT JOIN mesas m ON p.id_mesa = m.id
+    LEFT JOIN clientes c ON p.id_cliente = c.id
+    WHERE p.id = ?
+    LIMIT 1
 `
 
 var QueryDetallesPedido = `
@@ -67,11 +75,16 @@ var QueryDetallesPedido = `
 	WHERE dp.id_pedido = ?`
 
 type PedidoData struct {
-	ID         uint      `json:"id"`
-	Fecha      time.Time `json:"fecha"`
-	Estado     string    `json:"estado"`
-	Origen     string    `json:"origen"`
-	MesaNombre string    `json:"mesa_nombre"`
+    ID              uint      `json:"id"`
+    Fecha           time.Time `json:"fecha"`
+    Estado          string    `json:"estado"`
+    Origen          string    `json:"origen"`
+    MesaNombre      string    `json:"mesa_nombre"`
+    ClienteNombre   string    `json:"cliente_nombre" gorm:"column:cliente_nombre"`
+    ClienteRazon    string    `json:"cliente_razon_social" gorm:"column:cliente_razon_social"`
+    ClienteNit      string    `json:"cliente_nit" gorm:"column:cliente_nit"`
+    ClienteEmail    string    `json:"cliente_email" gorm:"column:cliente_email"`
+    ClienteTelefono string    `json:"cliente_telefono" gorm:"column:cliente_telefono"`
 }
 
 type DetalleProducto struct {
@@ -108,6 +121,26 @@ func makePDFRecibo(id_pedido string) (core.Maroto, error) {
 
 	m := maroto.New(cfg)
 
+	// Encabezado con logo (si existe)
+	logoPaths := []string{
+		"./delitto.png",
+		"./public/delitto.png",
+		"../front-restaurant-delitto/public/delitto.png",
+	}
+	var logo string
+	for _, p := range logoPaths {
+		if _, err := os.Stat(p); err == nil {
+			logo = p
+			break
+		}
+	}
+	if logo != "" {
+		m.AddRow(44,
+			text.NewCol(1, "", props.Text{}),
+			image.NewFromFileCol(10, logo, props.Rect{Percent: 100}),
+			text.NewCol(1, "", props.Text{}),
+		)
+	}
 	// Encabezado
 	m.AddRows(text.NewRow(10, "RESTAURANT DELITTO", props.Text{
 		Top:   3,
@@ -137,7 +170,7 @@ func makePDFRecibo(id_pedido string) (core.Maroto, error) {
 	)
 
 	m.AddRow(10,
-		text.NewCol(12, "RECIBO ELECTRÓNICO", props.Text{
+		text.NewCol(12, "RECIBO ELECTRONICO", props.Text{
 			Top:   1.0,
 			Align: align.Center,
 			Style: fontstyle.Bold,
@@ -151,12 +184,12 @@ func makePDFRecibo(id_pedido string) (core.Maroto, error) {
 		}),
 	)
 
-	// Información del pedido
+	// Informacin del pedido
 	fecha := pedido.Fecha.Format("02/01/2006")
 	hora := pedido.Fecha.Format("15:04:05")
 
 	m.AddRow(8,
-		text.NewCol(12, fmt.Sprintf("PEDIDO Nº: %d", pedido.ID), props.Text{
+		text.NewCol(12, fmt.Sprintf("PEDIDO Nro: %d", pedido.ID), props.Text{
 			Left:  6.0,
 			Top:   1.0,
 			Align: align.Left,
@@ -179,6 +212,44 @@ func makePDFRecibo(id_pedido string) (core.Maroto, error) {
 			Align: align.Left,
 		}),
 	)
+
+	// Cliente (si existe)
+    if strings.TrimSpace(pedido.ClienteNombre) != "" || strings.TrimSpace(pedido.ClienteRazon) != "" || strings.TrimSpace(pedido.ClienteEmail) != "" || strings.TrimSpace(pedido.ClienteNit) != "" {
+        m.AddRow(6,
+            text.NewCol(12, "CLIENTE:", props.Text{
+                Left:  6.0,
+                Top:   0.5,
+                Style: fontstyle.Bold,
+                Align: align.Left,
+            }),
+        )
+        nombre := strings.TrimSpace(pedido.ClienteNombre)
+        if nombre == "" {
+            nombre = "-"
+        }
+        linea := fmt.Sprintf("Nombre: %s", nombre)
+        if strings.TrimSpace(pedido.ClienteRazon) != "" {
+            linea += fmt.Sprintf(" | Razon social: %s", strings.TrimSpace(pedido.ClienteRazon))
+        }
+        if strings.TrimSpace(pedido.ClienteNit) != "" {
+            linea += fmt.Sprintf(" | NIT: %s", strings.TrimSpace(pedido.ClienteNit))
+        }
+        m.AddRow(6,
+            text.NewCol(12, linea, props.Text{
+                Left:  6.0,
+                Align: align.Left,
+            }),
+        )
+		if strings.TrimSpace(pedido.ClienteEmail) != "" {
+			m.AddRow(6,
+				text.NewCol(12, fmt.Sprintf("Email: %s", strings.TrimSpace(pedido.ClienteEmail)), props.Text{
+					Left:  6.0,
+					Align: align.Left,
+				}),
+			)
+		}
+		m.AddRows(line.NewRow(1))
+	}
 
 	m.AddRows(line.NewRow(1))
 
@@ -264,7 +335,7 @@ func makePDFRecibo(id_pedido string) (core.Maroto, error) {
 	)
 
 	m.AddRow(8,
-		text.NewCol(12, "¡GRACIAS POR SU PREFERENCIA!", props.Text{
+		text.NewCol(12, "GRACIAS POR SU PREFERENCIA!", props.Text{
 			Top:   1.0,
 			Align: align.Center,
 			Style: fontstyle.Bold,

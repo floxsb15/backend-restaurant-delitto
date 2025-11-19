@@ -23,19 +23,27 @@ var QueryProveedores = `
 		p.correo,
 		p.direccion,
 		p.estado,
+		p.tipo_proveedor,
+		p.ci,
+		p.nit,
+		p.nombre_encargado,
 		COUNT(i.id) as total_insumos
 	FROM proveedores p
 	LEFT JOIN insumos i ON p.id = i.id_proveedor
-	GROUP BY p.id, p.nombre, p.telefono, p.correo, p.direccion, p.estado
+	GROUP BY p.id, p.nombre, p.telefono, p.correo, p.direccion, p.estado, p.tipo_proveedor, p.ci, p.nit, p.nombre_encargado
 	ORDER BY p.nombre`
 
 type ProveedorReporte struct {
-	Nombre       string `json:"nombre"`
-	Telefono     string `json:"telefono"`
-	Correo       string `json:"correo"`
-	Direccion    string `json:"direccion"`
-	Estado       bool   `json:"estado"`
-	TotalInsumos int    `json:"total_insumos"`
+	Nombre          string `json:"nombre"`
+	Telefono        string `json:"telefono"`
+	Correo          string `json:"correo"`
+	Direccion       string `json:"direccion"`
+	Estado          string `json:"estado"`
+	TipoProveedor   string `json:"tipo_proveedor"`
+	CI              string `json:"ci"`
+	NIT             string `json:"nit"`
+	NombreEncargado string `json:"nombre_encargado"`
+	TotalInsumos    int    `json:"total_insumos"`
 }
 
 func ReporteProveedores(w http.ResponseWriter, r *http.Request) {
@@ -67,9 +75,7 @@ func makePDFProveedores() (core.Maroto, error) {
 		return nil, fmt.Errorf("error al obtener proveedores: %v", err)
 	}
 
-	if len(proveedores) == 0 {
-		return nil, fmt.Errorf("no se encontraron proveedores")
-	}
+	// Si no hay proveedores, generamos un PDF vacío con totales en 0
 
 	cfg := config.NewBuilder().
 		WithLeftMargin(15).
@@ -109,9 +115,9 @@ func makePDFProveedores() (core.Maroto, error) {
 	activos := 0
 	inactivos := 0
 	for _, prov := range proveedores {
-		if prov.Estado {
+		if prov.Estado == "Activo" {
 			activos++
-		} else {
+		} else if prov.Estado == "Inactivo" {
 			inactivos++
 		}
 	}
@@ -141,9 +147,9 @@ func makePDFProveedores() (core.Maroto, error) {
 			m.AddRows(line.NewRow(1))
 		}
 
-		estadoTexto := "ACTIVO"
-		if !proveedor.Estado {
-			estadoTexto = "INACTIVO"
+		estadoTexto := proveedor.Estado
+		if estadoTexto == "" {
+			estadoTexto = "N/A"
 		}
 
 		m.AddRow(8,
@@ -157,7 +163,7 @@ func makePDFProveedores() (core.Maroto, error) {
 				Top:   1.0,
 				Align: align.Right,
 				Style: func() fontstyle.Type {
-					if proveedor.Estado {
+					if proveedor.Estado == "Activo" {
 						return fontstyle.Bold
 					}
 					return fontstyle.Normal
@@ -206,6 +212,30 @@ func makePDFProveedores() (core.Maroto, error) {
 				Top:   1.0,
 				Align: align.Left,
 			}),
+		)
+
+		// Campos adicionales del proveedor
+		tipo := proveedor.TipoProveedor
+		if tipo == "" { tipo = "N/A" }
+		encargado := proveedor.NombreEncargado
+		if encargado == "" { encargado = "N/A" }
+		ci := proveedor.CI
+		if ci == "" { ci = "N/A" }
+		nit := proveedor.NIT
+		if nit == "" { nit = "N/A" }
+
+		m.AddRow(6,
+			text.NewCol(3, "Tipo proveedor:", props.Text{ Top: 1.0, Align: align.Left, Style: fontstyle.Bold }),
+			text.NewCol(3, tipo, props.Text{ Top: 1.0, Align: align.Left }),
+			text.NewCol(3, "Encargado:", props.Text{ Top: 1.0, Align: align.Left, Style: fontstyle.Bold }),
+			text.NewCol(3, encargado, props.Text{ Top: 1.0, Align: align.Left }),
+		)
+
+		m.AddRow(6,
+			text.NewCol(3, "CI:", props.Text{ Top: 1.0, Align: align.Left, Style: fontstyle.Bold }),
+			text.NewCol(3, ci, props.Text{ Top: 1.0, Align: align.Left }),
+			text.NewCol(3, "NIT:", props.Text{ Top: 1.0, Align: align.Left, Style: fontstyle.Bold }),
+			text.NewCol(3, nit, props.Text{ Top: 1.0, Align: align.Left }),
 		)
 
 		direccion := proveedor.Direccion

@@ -64,9 +64,9 @@ func makePDFProductos() (core.Maroto, error) {
 		return nil, fmt.Errorf("error al obtener productos: %v", err)
 	}
 
-	if len(productos) == 0 {
-		return nil, fmt.Errorf("no se encontraron productos")
-	}
+    if len(productos) == 0 {
+        return nil, fmt.Errorf("no se encontraron productos")
+    }
 
 	cfg := config.NewBuilder().
 		WithLeftMargin(15).
@@ -77,8 +77,8 @@ func makePDFProductos() (core.Maroto, error) {
 
 	m := maroto.New(cfg)
 
-	// Encabezado
-	m.AddRows(text.NewRow(12, "RESTAURANT DELITTO", props.Text{
+    // Encabezado
+    m.AddRows(text.NewRow(12, "RESTAURANT DELITTO", props.Text{
 		Top:   3,
 		Style: fontstyle.Bold,
 		Align: align.Center,
@@ -104,8 +104,8 @@ func makePDFProductos() (core.Maroto, error) {
 
 	m.AddRows(line.NewRow(2))
 
-	// Encabezado de tabla
-	m.AddRow(8,
+    // Encabezado de tabla
+    m.AddRow(8,
 		text.NewCol(4, "NOMBRE", props.Text{
 			Style: fontstyle.Bold,
 			Align: align.Center,

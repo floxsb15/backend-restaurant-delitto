@@ -35,10 +35,13 @@ func main() {
 		&models.Rol{},
 		&models.CategoriaProducto{},
 		&models.CategoriaInsumo{},
+		&models.CategoriaReventa{},
 		&models.Proveedor{},
+		&models.Cliente{},
 		&models.Mesa{},
 		&models.Usuario{},
 		&models.Producto{},
+		&models.ProductoInsumo{},
 		&models.Insumo{},
 		&models.Pedido{},
 		&models.UsuariosPedidos{},
@@ -47,13 +50,21 @@ func main() {
 
 		&models.GastoVario{},
 		&models.Movimiento{},
+		&models.CompraInsumo{},
+		&models.DetalleCompraInsumo{},
+		&models.CupoDiario{},
 	); err != nil {
 		log.Fatal("Error al migrar los modelos de la db:", err)
 	}
 
-	if err := functions.CreacionInicial(); err != nil {
-		log.Fatal("Error al iniciar los datos predeterminados")
-	}
+    if err := functions.CreacionInicial(); err != nil {
+        log.Fatal("Error al iniciar los datos predeterminados")
+    }
+
+    // Asegurar que el FK pedidos(id_cliente)->clientes(id) tenga ON DELETE SET NULL
+    if err := functions.EnsurePedidoClienteOnDeleteSetNull(); err != nil {
+        log.Fatal("Error ajustando la relación Pedido->Cliente: ", err)
+    }
 
 	r := mux.NewRouter()
 	routers.InitEndPoints(r)
@@ -64,7 +75,7 @@ func main() {
 
 	// Iniciar el servidor
 	fmt.Printf("Servidor corriendo en puerto: %s\n", port)
-	if err := http.ListenAndServe(":"+port, handlers.CORS(originsOk, headersOk, methodsOk)(r)); err != nil {
-		log.Fatal("Error al iniciar el servidor:", err)
+	if err := http.ListenAndServe(":5000", handlers.CORS(originsOk, headersOk, methodsOk)(r)); err != nil {
+		log.Fatalf("Error al iniciar el servidor:%v", err)
 	}
 }

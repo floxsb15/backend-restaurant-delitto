@@ -3,12 +3,16 @@ package models
 import "time"
 
 type Insumo struct {
-	ID          uint   `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
-	Nombre      string `gorm:"column:nombre;not null" json:"nombre"`
-	StockActual uint   `gorm:"column:stock_actual;not null" json:"stock_actual"`
-	StockMinimo uint   `gorm:"column:stock_minimo" json:"stock_minimo"`
+    ID          uint   `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
+    Nombre      string `gorm:"column:nombre;not null" json:"nombre"`
+    StockActual float64   `gorm:"column:stock_actual;not null" json:"stock_actual"`
+    StockMinimo float64   `gorm:"column:stock_minimo" json:"stock_minimo"`
 	// Unidad de Medida ya no es necesaria
 	UnidadMedida string `gorm:"column:unidad_medida" json:"unidad_medida"`
+
+	TipoCompra string `gorm:"column:tipo_compra;not null;default:'INSUMOS'" json:"tipo_compra"` // INSUMOS | PRODUCTOS
+
+    PrecioReventa float64 `gorm:"column:precio_reventa" json:"precio_reventa"`
 
 	IDProveedor uint `gorm:"column:id_proveedor" json:"id_proveedor"`
 	IDCategoria uint `gorm:"column:id_categoria" json:"id_categoria"`
@@ -21,5 +25,5 @@ type Insumo struct {
 }
 
 func (Insumo) TableName() string {
-	return "insumos"
+    return "insumos"
 }
