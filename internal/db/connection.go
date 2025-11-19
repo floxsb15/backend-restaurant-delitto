@@ -1,7 +1,6 @@
 package db
 
 import (
-	"fmt"
 	"log"
 	"os"
 
@@ -13,27 +12,25 @@ import (
 var GDB *gorm.DB
 
 func Connection() error {
+	// Render provides the full URL in DATABASE_URL
+	dsn := os.Getenv("DATABASE_URL")
+
+	if dsn == "" {
+		log.Fatal("ERROR: DATABASE_URL no está definida")
+	}
+
 	var err error
-	// Leer variables de entorno
-	host := os.Getenv("DB_HOST")
-	user := os.Getenv("DB_USER")
-	password := os.Getenv("DB_PASSWORD")
-	dbname := os.Getenv("DB_NAME")
-	port := os.Getenv("DB_PORT")
 
-	// Construir DNS
-	dns := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s", host, user, password, dbname, port)
-
-	GDB, err = gorm.Open(postgres.Open(dns), &gorm.Config{
+	GDB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger:                 logger.Default.LogMode(logger.Info),
 		SkipDefaultTransaction: true,
 	})
 
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("ERROR al conectar la BD: %v", err)
 		return err
-	} else {
-		log.Println("BD Conectado")
-		return nil
 	}
+
+	log.Println("BD conectada correctamente")
+	return nil
 }
